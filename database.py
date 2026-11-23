@@ -28,8 +28,8 @@ def init_db():
             
             sleep_hours REAL,                   -- Łączny czas snu (h)
             sleep_efficiency REAL,              -- Efektywność snu (%)
-            deep_sleep_hours REAL,              -- Sen głęboki (%)
-            rem_sleep_hours REAL,               -- Sen REM (%)
+            deep_sleep_hours REAL,              -- Sen głęboki (h/m)
+            rem_sleep_hours REAL,               -- Sen REM (h/m)
             
             day_strain REAL,                    -- Skala obciążenia w ciągu dnia (0-21)
             activity_strain REAL,               -- Skala obciążenia jednostki treningowej (0-21)

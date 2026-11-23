@@ -47,24 +47,32 @@ df['strain_7d_mean'] = df.groupby('user_id')['day_strain'].transform(lambda x: x
 df['strain_28d_mean'] = df.groupby('user_id')['day_strain'].transform(lambda x: x.rolling(28, min_periods=1).mean())
 df['acwr'] = np.where(df['strain_28d_mean'] > 0, df['strain_7d_mean'] / df['strain_28d_mean'], 1.0)
 
+# Strefa regeneracji: punktuje dni o niskim obciążeniu (< 8.0)
+df['strain_recovery_zone'] = np.maximum(0, 8.0 - df['day_strain'])
+# Strefa przeciążenia: nalicza punkty karne tylko powyżej 13.0
+df['strain_overload'] = np.maximum(0, df['day_strain'] - 13.0)
+# Flaga dnia regeneracji
+df['rest_day'] = np.where(df['workout_completed'] == 0, 1, 0)
+
 # Uzupełnienie flagi wykonania treningu, jeśli nie istnieje
 if 'workout_completed' not in df.columns:
     df['workout_completed'] = (df['activity_strain'] > 0).astype(int)
 
 # Spójny wektor 17 cech używany w całym prototypie (App.py, analytics.py, testy)
 features_cols = [
-    'hrv', 'hrv_7d_mean', 'resting_heart_rate', 'rhr_7d_mean', 'skin_temp_deviation',
-    'hrv_deviation', 'rhr_deviation',                 # Fizjologia i Kardiologia
+    'skin_temp_deviation',
+    'hrv', 'hrv_7d_mean', 'resting_heart_rate', 'rhr_7d_mean',
+    'hrv_deviation', 'rhr_deviation',                                           # Fizjologia i Kardiologia
 
     'sleep_hours', 'sleep_hours_7d_mean', 'sleep_efficiency', 'deep_sleep_hours',
-    'rem_sleep_hours',                                                       # Sen
+    'rem_sleep_hours',                                                          # Sen
 
-    'day_strain', 'activity_strain', 'calories_burned', 'workout_completed', 'acwr'  # Obciążenia, aktywność i ACWR
+    'day_strain', 'activity_strain', 'strain_recovery_zone', 'strain_overload',
+    'rest_day', 'workout_completed', 'acwr', 'calories_burned',                 # Obciążenia, aktywność i ACWR
 ]
 
 # Czyszczenie wierszy z brakującymi danymi
-df['Target_Recovery_Score'] = df['recovery_score'].shift(-1)
-df_cleaned = df.dropna(subset=features_cols + ['Target_Recovery_Score']).copy()
+df_cleaned = df.dropna(subset=features_cols + ['recovery_score']).copy()
 
 ## Dwuetapowy podział danych (80/20 po użytkownikach)
 # ====================================================
@@ -98,8 +106,8 @@ y_val_zones = [get_zone(s) for s in y_val]
 print(f"\nStruktura podziału użytkowników:")
 print(f" Całkowita liczba użytkowników:        {len(unique_users)}")
 print(f" Zbiór Treningowy (64% całości):       {len(train_users)} użytkowników ({len(df_train)} wierszy)")
-print(f" Zbiór Testowy Wewnętrzny (16% dev):   {len(test_users)} użytkowników ({len(df_test_internal)} wierszy)")
-print(f" Zbiór Walidacji Końcowej (20% val):   {len(val_users)} użytkowników ({len(df_val)} wierszy)")
+print(f" Zbiór Walidacji Wewnętrzej (16% dev):   {len(test_users)} użytkowników ({len(df_test_internal)} wierszy)")
+print(f" Zbiór Testowy Końcowy (20% val):   {len(val_users)} użytkowników ({len(df_val)} wierszy)")
 
 
 # Skalowanie danych (wymagane dla Ridge, MLP, KNN)

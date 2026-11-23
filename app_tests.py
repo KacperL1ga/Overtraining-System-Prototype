@@ -1,5 +1,4 @@
 import pytest
-import pandas as pd
 import numpy as np
 import joblib
 
@@ -67,12 +66,15 @@ def test_input_features_table_structure():
     # Dodaje do wektora 7-dniowe średnie i acwr
     df_out = input_features_table("test_user_dummy", mock_data)
 
-    # Model oczekuje dokładnie 17 kolumn
-    assert df_out.shape[1] == 17
+    # Model oczekuje dokładnie 20 kolumn
+    assert df_out.shape[1] == 20
     assert 'hrv_7d_mean' in df_out.columns
     assert 'rhr_7d_mean' in df_out.columns
     assert 'sleep_hours_7d_mean' in df_out.columns
     assert 'acwr' in df_out.columns
+    assert 'strain_recovery_zone' in df_out.columns
+    assert 'strain_overload' in df_out.columns
+    assert 'rest_day' in df_out.columns
     assert not df_out.isna().any().any(), "Wektor cech nie może zawierać wartości NaN!"
 
 
@@ -151,18 +153,27 @@ def test_unique_constraint_overwrites_same_date(temp_user):
 
 ### Testy integracyjne - model regeneracji ###
 def test_model_prediction_range_and_stability():
-    # Sprawdzamy, czy zapisany model poprawnie przyjmuje dane z 17 cechami i generuje wynik w granicach 0-100%.
+    # Sprawdzamy, czy zapisany model poprawnie przyjmuje dane wejściowe i generuje wynik w granicach 0-100%.
     model = joblib.load('recovery_model.pkl')
-    mock_input = pd.DataFrame([{
-        'hrv': 75.0, 'hrv_7d_mean': 72.0,
-        'resting_heart_rate': 58.0, 'rhr_7d_mean': 59.0,
-        'skin_temp_deviation': 0.0, 'hrv_deviation': 1.0, 'rhr_deviation': 0.0,
-        'sleep_hours': 8.0, 'sleep_hours_7d_mean': 7.8, 'sleep_efficiency': 85.0,
-        'deep_sleep_hours': 1.8, 'rem_sleep_hours': 1.7,
-        'day_strain': 11.5, 'activity_strain': 7.0, 'calories_burned': 2200,
-        'workout_completed': 1,
-        'acwr': 1.05
-    }])
+    mock_data = {
+        'date': '2026-11-01',
+        'hrv': 75.0,
+        'resting_heart_rate': 58.0,
+        'hrv_baseline': 72.0,
+        'rhr_baseline': 59.0,
+        'skin_temp_deviation': 0.0,
+        'hrv_deviation': 1.0,
+        'rhr_deviation': 0.0,
+        'sleep_hours': 8.0,
+        'sleep_efficiency': 85.0,
+        'deep_sleep_hours': 1.8,
+        'rem_sleep_hours': 1.7,
+        'day_strain': 11.5,
+        'activity_strain': 7.0,
+        'calories_burned': 2200,
+        'workout_completed': 1
+    }
+    mock_input = input_features_table("test_user_dummy", mock_data)
     pred = model.predict(mock_input)[0]
     score = float(np.clip(pred, 0.0, 100.0))
     assert isinstance(score, float)

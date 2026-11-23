@@ -408,7 +408,6 @@ def charts_tab_section(df_history: pd.DataFrame):
         st.warning("Brak danych w wybranym przedziale czasu")
         return
 
-    st.divider()
     st.markdown("Dostępne wykresy graficzne zestawień z bazy pomiarów.")
 
     # Tworzymy zakladni przechowujace nasze wykresy

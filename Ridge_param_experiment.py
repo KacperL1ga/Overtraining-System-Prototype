@@ -44,15 +44,27 @@ df['strain_7d_mean'] = df.groupby('user_id')['day_strain'].transform(lambda x: x
 df['strain_28d_mean'] = df.groupby('user_id')['day_strain'].transform(lambda x: x.rolling(28, min_periods=1).mean())
 df['acwr'] = np.where(df['strain_28d_mean'] > 0, df['strain_7d_mean'] / df['strain_28d_mean'], 1.0)
 
+# 1. Strefa regeneracji: punktuje dni o niskim obciążeniu (< 8.0)
+df['strain_recovery_zone'] = np.maximum(0, 8.0 - df['day_strain'])
+# 2. Strefa przeciążenia: nalicza punkty karne tylko powyżej 13.0
+df['strain_overload'] = np.maximum(0, df['day_strain'] - 13.0)
+# 3. Flaga dnia regeneracji
+df['rest_day'] = np.where(df['workout_completed'] == 0, 1, 0)
+
+# Uzupełnienie flagi wykonania treningu na podstawie obciążenia
 if 'workout_completed' not in df.columns:
     df['workout_completed'] = (df['activity_strain'] > 0).astype(int)
 
+# Wybór 17 kluczowych cech
 features_cols = [
-    'hrv', 'hrv_7d_mean', 'resting_heart_rate', 'rhr_7d_mean', 'skin_temp_deviation',
-    'hrv_deviation', 'rhr_deviation',  # Fizjologia
+    'hrv', 'hrv_7d_mean', 'resting_heart_rate', 'rhr_7d_mean','skin_temp_deviation',
+    'hrv_deviation', 'rhr_deviation',                 # Fizjologia i Kardiologia
+
     'sleep_hours', 'sleep_hours_7d_mean', 'sleep_efficiency', 'deep_sleep_hours',
-    'rem_sleep_hours',  # Sen
-    'day_strain', 'activity_strain', 'calories_burned', 'workout_completed', 'acwr'  # Obciążenia i ACWR
+    'rem_sleep_hours',                                                       # Sen
+
+    'day_strain', 'activity_strain', 'strain_recovery_zone', 'strain_overload',
+     'rest_day', 'calories_burned', 'workout_completed', 'acwr'  # Obciążenia, aktywność i ACWR
 ]
 
 df_cleaned = df.dropna(subset=features_cols + ['recovery_score']).copy()

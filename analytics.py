@@ -59,7 +59,7 @@ def calculate_acwr(user_id: str, curr_day_strain: float) -> float:
     chronic_strain = all_strain.tail(28).mean()         # Obciążenie przewlekłe - średnia z 28 dni
 
     acwr = acute_strain / chronic_strain if chronic_strain > 0 else 1.0
-    return round(float(acwr), 2)                        # Wynik zaokrąglamy do 2 miejsc po przecinku
+    return round(float(acwr), 3)                        # Wynik zaokrąglamy do 3 miejsc po przecinku
 
 # Intepretacja wyników ACWR
 def interpret_acwr(acwr_value: float):
@@ -101,6 +101,13 @@ def input_features_table(user_id: str, current_data: dict) -> pd.DataFrame:
     # Wyliczenie stosunku ACWR
     acwr_val = calculate_acwr(user_id, current_data['day_strain'])
 
+    # Wyliczenie cech strefowych dla obciążenia (Rozwiązanie 2)
+    curr_day_strain = current_data['day_strain']
+    curr_workout = current_data['workout_completed']
+    strain_recovery_zone = max(0.0, 8.0 - curr_day_strain)  # wsparcie dni odpoczynku
+    strain_overload = max(0.0, curr_day_strain - 13.0)      # kara za przeciążenie
+    rest_day = 1 if curr_workout == 0 else 0                # flaga dnia wolnego
+
     # Wektor 17 cech przeznaczony do trenowania i predykcji w modelu
     feature_dict = {
         'hrv': current_data['hrv'],
@@ -117,6 +124,9 @@ def input_features_table(user_id: str, current_data: dict) -> pd.DataFrame:
         'rem_sleep_hours': current_data['rem_sleep_hours'],
         'day_strain': current_data['day_strain'],
         'activity_strain': current_data['activity_strain'],
+        'strain_recovery_zone': strain_recovery_zone,
+        'strain_overload': strain_overload,
+        'rest_day': rest_day,
         'calories_burned': current_data['calories_burned'],
         'workout_completed': current_data['workout_completed'],
         'acwr': acwr_val

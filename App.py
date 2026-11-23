@@ -451,6 +451,33 @@ else:
     st.divider()
     st.markdown("### 📊 Twoja historia pomiarów")
     st.caption("Przeglądaj dotychczasowe wpisy biometryczne, filtruj zakresy dat oraz edytuj i usuwaj wybrane dni pomiarowe.")
+
+    # Kafelki podsumowujące
+    df_history = get_user_history(user_id)
+
+    if df_history.empty:
+        st.info("Brak wpisów w bazie dla tego użytkownika.")
+    else:
+        # Konwersja w przypadku braku dat
+        df_history['date'] = pd.to_datetime(df_history['date'])
+        df_history = df_history.sort_values(by='date', ascending=False)
+
+    col_kpi1, col_kpi2, col_kpi3, col_kpi4 = st.columns(4)
+
+    total_records = len(df_history)  # Liczba wszystkich wpisów
+    avg_rec_score = df_history['recovery_score'].dropna().mean()  # Średnia wartość regeneracji
+    latest_row = df_history.iloc[0]  # Data ostatniego wpisu
+    latest_score = latest_row['recovery_score'] if pd.notnull(latest_row.get('recovery_score')) else 0.0
+
+    with col_kpi1:
+        st.metric("Liczba wpisów: ", f"{total_records}")
+    with col_kpi2:
+        st.metric("Średni Recovery Score: ", f"{avg_rec_score:.2f}%" if pd.notnull(avg_rec_score) else "-")
+    with col_kpi3:
+        st.metric("Ostatni pomiar: ", f"{latest_row['date'].strftime('%Y-%m-%d')}")
+    with col_kpi4:
+        st.metric("Ostatni Recovery Score: ", f"{latest_score:.2f}")
+
     with st.expander("Baza Pomiarów", expanded = False):
         df_history = get_user_history(user_id)
 
@@ -460,24 +487,6 @@ else:
             # Konwersja w przypadku braku dat
             df_history['date'] = pd.to_datetime(df_history['date'])
             df_history = df_history.sort_values(by = 'date', ascending = False)
-
-
-            # Kafelki podsumowujące
-            col_kpi1, col_kpi2, col_kpi3, col_kpi4 = st.columns(4)
-
-            total_records = len(df_history)                                 # Liczba wszystkich wpisów
-            avg_rec_score = df_history['recovery_score'].dropna().mean()    # Średnia wartość regeneracji
-            latest_row = df_history.iloc[0]                                 # Data ostatniego wpisu
-            latest_score = latest_row['recovery_score'] if pd.notnull(latest_row.get('recovery_score')) else 0.0
-
-            with col_kpi1:
-                st.metric("Liczba wpisów: ", f"{total_records}")
-            with col_kpi2:
-                st.metric("Średni Recovery Score: ", f"{avg_rec_score:.2f}%" if pd.notnull(avg_rec_score) else "-")
-            with col_kpi3:
-                st.metric("Ostatni pomiar: ", f"{latest_row['date'].strftime('%Y-%m-%d')}")
-            with col_kpi4:
-                st.metric("Ostatni Recovery Score: ", f"{latest_score:.2f}")
 
             # Filtry dat
             col_f1, col_f2 = st.columns(2)

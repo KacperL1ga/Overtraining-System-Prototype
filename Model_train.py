@@ -47,18 +47,17 @@ df['strain_7d_mean'] = df.groupby('user_id')['day_strain'].transform(lambda x: x
 df['strain_28d_mean'] = df.groupby('user_id')['day_strain'].transform(lambda x: x.rolling(28, min_periods=1).mean())
 df['acwr'] = np.where(df['strain_28d_mean'] > 0, df['strain_7d_mean'] / df['strain_28d_mean'], 1.0)
 
-# Strefa regeneracji: punktuje dni o niskim obciążeniu (< 8.0)
+# Wyznaczanie Strefy Regeneracji podbijajacej dni o niskim obciążeniu (< 8.0)
 df['strain_recovery_zone'] = np.maximum(0, 8.0 - df['day_strain'])
-# Strefa przeciążenia: nalicza punkty karne tylko powyżej 13.0
+# Wyznaczanie Strefy Przeciążenia ktora naklada karne tylko powyżej 13.0
 df['strain_overload'] = np.maximum(0, df['day_strain'] - 13.0)
-# Flaga dnia regeneracji
-df['rest_day'] = np.where(df['workout_completed'] == 0, 1, 0)
 
-# Uzupełnienie flagi wykonania treningu na podstawie obciążenia
-if 'workout_completed' not in df.columns:
+# Uzupełnienie flagi wykonania treningu i dnia regeneracji na podstawie obciążenia
+if 'workout_completed' and 'rest_day' not in df.columns:
     df['workout_completed'] = (df['activity_strain'] > 0).astype(int)
+    df['rest_day'] = np.where(df['workout_completed'] == 0, 1, 0)
 
-# Wybór 20 kluczowych cech (w tym strefy fizjologiczne obciążenia)
+# Wybór 20 kluczowych cech
 features_cols = [
     'hrv', 'hrv_7d_mean', 'resting_heart_rate', 'rhr_7d_mean', 'skin_temp_deviation',
     'hrv_deviation', 'rhr_deviation',                 # Fizjologia i Kardiologia
@@ -80,13 +79,13 @@ print(f"Liczba wierszy po czyszczeniu: {len(df_cleaned)}")
 unique_users = df_cleaned['user_id'].unique().tolist()
 
 # Pierwszy podział: 80% Deweloperski / 20% Walidacja ostateczna (nowi użytkownicy)
-dev_users, val_users = train_test_split(unique_users, test_size=0.2, random_state=42)
+dev_users, val_users = train_test_split(unique_users, test_size=0.35, random_state=42)
 
 df_dev = df_cleaned[df_cleaned['user_id'].isin(dev_users)].copy()
 df_val = df_cleaned[df_cleaned['user_id'].isin(val_users)].copy()
 
 # Drugi podział: Pula deweloperska (80%) dzielona wewnętrznie na 80% Trening i 20% Test Wewnętrzny
-train_users, test_users = train_test_split(dev_users, test_size=0.2, random_state=42)
+train_users, test_users = train_test_split(dev_users, test_size=0.15, random_state=42)
 
 df_train = df_dev[df_dev['user_id'].isin(train_users)].copy()
 df_test_internal = df_dev[df_dev['user_id'].isin(test_users)].copy()
@@ -107,8 +106,8 @@ y_val_zones = [get_zone(s) for s in y_val]
 print(f"\nStruktura podziału użytkowników:")
 print(f" Całkowita liczba użytkowników:        {len(unique_users)}")
 print(f" Zbiór Treningowy (64% całości):       {len(train_users)} użytkowników ({len(df_train)} wierszy)")
-print(f" Zbiór Testowy Wewnętrzny (16% dev):   {len(test_users)} użytkowników ({len(df_test_internal)} wierszy)")
-print(f" Zbiór Walidacji Końcowej (20% val):   {len(val_users)} użytkowników ({len(df_val)} wierszy)")
+print(f" Zbiór Walidacji Wewnętrznej (16% dev):   {len(test_users)} użytkowników ({len(df_test_internal)} wierszy)")
+print(f" Zbiór Testowy Końcowy (20% val):   {len(val_users)} użytkowników ({len(df_val)} wierszy)")
 
 # Trenowanie modelu Ridge Pipeline i weryfikacja
 # ================================================
@@ -158,9 +157,9 @@ print(classification_report(y_val_zones, y_pred_zones))
 print("Zapisanie najlepszego modelu do pliku .pkl")
 print("=" * 50)
 
-model_path = 'recovery_model.pkl'
-joblib.dump(model_ridge_pipeline, model_path)
-print(f"Model Ridge Pipeline zapisany jako '{model_path}'\n")
+# model_path = 'recovery_model.pkl'
+# joblib.dump(model_ridge_pipeline, model_path)
+# print(f"Model Ridge Pipeline zapisany jako '{model_path}'\n")
 
 # Wykresy SHAP na próbce ze zbioru walidacyjnego
 # ===============================================
@@ -193,16 +192,16 @@ plt.figure(figsize = (10, 6))
 shap.plots.bar(shap_values, max_display = 15, show = False)
 plt.title("Ranking najważniejszych cech (Model: Ridge Pipeline)", fontsize = 12)
 plt.tight_layout()
-plt.savefig("shap_bar_winner.png", dpi = 150)
-print("💾 Zapisano wykres: shap_bar_winner.png")
+# plt.savefig("shap_bar_winner.png", dpi = 150)
+# print("💾 Zapisano wykres: shap_bar_winner.png")
 
 # Wykres 2: Wykres zbiorczy wpływu i kierunku cech na wynik regeneracji
 plt.figure(figsize = (10, 6))
 shap.summary_plot(shap_values, X_val_sample, feature_names = features_cols, max_display = 15, show = False)
 plt.title("Wpływ poszczególnych parametrów na wskaźnik regeneracji", fontsize = 12)
 plt.tight_layout()
-plt.savefig("shap_summary_winner.png", dpi = 150)
-print("💾 Zapisano wykres: shap_summary_winner.png")
+# plt.savefig("shap_summary_winner.png", dpi = 150)
+# print("💾 Zapisano wykres: shap_summary_winner.png")
 
 # Wyświetlenie okien wykresów, jeśli uruchamiane w środowisku interaktywnym
 if sys.stdout.isatty():

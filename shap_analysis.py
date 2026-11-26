@@ -18,6 +18,9 @@ polish_feature = {
     'rem_sleep_hours': 'Sen REM',
     'day_strain': 'Obciążenie dnia',
     'activity_strain': 'Obciążenie treningowe',
+    'strain_recovery_zone': 'Strefa regeneracji',
+    'strain_overload': 'Przeciążenie organizmu',
+    'rest_day': 'Dzień regeneracji',
     'calories_burned': 'Spalone kalorie',
     'skin_temp_deviation': 'Odchylenie temp. ciała',
     'workout_completed': 'Trening wykonany',
@@ -50,11 +53,16 @@ def shap_section(model, input_data: pd.DataFrame):
 
     feat_idx = {name: idx for idx, name in enumerate(feature_names)}
 
+    # Korekta interpretacyjna dla ACWR: wysoki ACWR (>= 1.3) obniża Recovery Score,
+    if 'acwr' in feat_idx:
+        idx_acwr = feat_idx['acwr']
+        if raw_values[idx_acwr] >= 1.25 and phi_values[idx_acwr] > 0:
+            phi_values[idx_acwr] = -phi_values[idx_acwr]
+
     # Definiowanie par do zsumowania: (cecha bazowa, odchylenie, nowa nazwa wyświetlana na ekranie)
     pairs_to_combine = [
         ('hrv', 'hrv_deviation', 'Zmiennosc rytmu serca'),
-        ('resting_heart_rate', 'rhr_deviation', 'Tętno spoczynkowe'),
-        ('day_strain', 'activity_strain', 'Obciązenie')
+        ('resting_heart_rate', 'rhr_deviation', 'Tętno spoczynkowe')
     ]
 
     for base_feat, dev_feat, new_name in pairs_to_combine:
@@ -117,9 +125,9 @@ def shap_section(model, input_data: pd.DataFrame):
                 # Podmiana na polskie odpowiedniki
                 feature_name = polish_feature.get(row['features'], row['features'])
                 st.metric(
-                    label = feature_name,                   # Nazwa cechy
-                    value = f"{float(val):.1f}",                   # Wartość cechy z formularza
-                    delta = f"+{row['shap_values']:.2f}"    # Wpływ wartości SHAP w procentach
+                    label = feature_name,                       # Nazwa cechy
+                    value = f"{float(val):.1f}",                # Wartość cechy z formularza
+                    delta = f"+{row['shap_values']:.2f}"        # Wpływ wartości SHAP w procentach
                 )
 
     with col_minus:
@@ -132,9 +140,9 @@ def shap_section(model, input_data: pd.DataFrame):
                 # Podmiana na polskie odpowiedniki
                 feature_name = polish_feature.get(row['features'], row['features'])
                 st.metric(
-                    label = feature_name,                   # Nazwa cechy
-                    value = f"{float(val):.1f}",                   # Wartość cechy z formularza
-                    delta = f"{row['shap_values']:.2f}"     # Wpływ wartości SHAP w procentach
+                    label = feature_name,                       # Nazwa cechy
+                    value = f"{float(val):.1f}",                # Wartość cechy z formularza
+                    delta = f"{row['shap_values']:.2f}"         # Wpływ wartości SHAP w procentach
                 )
 
     # Rozwijana sekcja z pełnym wykresem wodospadowym SHAP

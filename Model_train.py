@@ -85,7 +85,7 @@ df_dev = df_cleaned[df_cleaned['user_id'].isin(dev_users)].copy()
 df_val = df_cleaned[df_cleaned['user_id'].isin(val_users)].copy()
 
 # Drugi podział: Pula deweloperska (80%) dzielona wewnętrznie na 80% Trening i 20% Test Wewnętrzny
-train_users, test_users = train_test_split(dev_users, test_size=0.15, random_state=42)
+train_users, test_users = train_test_split(dev_users, test_size=0.20, random_state=42)
 
 df_train = df_dev[df_dev['user_id'].isin(train_users)].copy()
 df_test_internal = df_dev[df_dev['user_id'].isin(test_users)].copy()

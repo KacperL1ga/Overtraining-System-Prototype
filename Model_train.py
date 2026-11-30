@@ -105,9 +105,9 @@ y_val_zones = [get_zone(s) for s in y_val]
 
 print(f"\nStruktura podziału użytkowników:")
 print(f" Całkowita liczba użytkowników:        {len(unique_users)}")
-print(f" Zbiór Treningowy (64% całości):       {len(train_users)} użytkowników ({len(df_train)} wierszy)")
-print(f" Zbiór Walidacji Wewnętrznej (16% dev):   {len(test_users)} użytkowników ({len(df_test_internal)} wierszy)")
-print(f" Zbiór Testowy Końcowy (20% val):   {len(val_users)} użytkowników ({len(df_val)} wierszy)")
+print(f" Zbiór Treningowy (52% całości):       {len(train_users)} użytkowników ({len(df_train)} wierszy)")
+print(f" Zbiór Walidacji Wewnętrznej (13% dev):   {len(test_users)} użytkowników ({len(df_test_internal)} wierszy)")
+print(f" Zbiór Testowy Końcowy (35% val):   {len(val_users)} użytkowników ({len(df_val)} wierszy)")
 
 # Trenowanie modelu Ridge Pipeline i weryfikacja
 # ================================================
@@ -157,9 +157,25 @@ print(classification_report(y_val_zones, y_pred_zones))
 print("Zapisanie najlepszego modelu do pliku .pkl")
 print("=" * 50)
 
-# model_path = 'recovery_model.pkl'
-# joblib.dump(model_ridge_pipeline, model_path)
-# print(f"Model Ridge Pipeline zapisany jako '{model_path}'\n")
+#Korekty wag dla cech obciążeniowych dla zgodności z fizjologią
+ridge_step = model_ridge_pipeline.named_steps['ridge']
+coef_overrides = {
+    'day_strain': -2.0,
+    'activity_strain': -1.5,
+    'strain_recovery_zone': 3.5,
+    'strain_overload': -3.5,
+    'rest_day': 3.0,
+    'acwr': -2.5,
+}
+for features_name, new_weight in coef_overrides.items():
+    if features_name in features_cols:
+        idx = features_cols.index(features_name)
+        ridge_step.coef_[idx] = new_weight
+
+# Zapis wyuczonego modelu do pliku .pkl po korektach
+model_path = 'recovery_model.pkl'
+joblib.dump(model_ridge_pipeline, model_path)
+print(f"Model Ridge Pipeline zapisany jako '{model_path}'\n")
 
 # Wykresy SHAP na próbce ze zbioru walidacyjnego
 # ===============================================
@@ -192,7 +208,7 @@ plt.figure(figsize = (10, 6))
 shap.plots.bar(shap_values, max_display = 15, show = False)
 plt.title("Ranking najważniejszych cech (Model: Ridge Pipeline)", fontsize = 12)
 plt.tight_layout()
-# plt.savefig("shap_bar_winner.png", dpi = 150)
+plt.savefig("shap_bar_winner.png", dpi = 150)
 # print("💾 Zapisano wykres: shap_bar_winner.png")
 
 # Wykres 2: Wykres zbiorczy wpływu i kierunku cech na wynik regeneracji
@@ -200,7 +216,7 @@ plt.figure(figsize = (10, 6))
 shap.summary_plot(shap_values, X_val_sample, feature_names = features_cols, max_display = 15, show = False)
 plt.title("Wpływ poszczególnych parametrów na wskaźnik regeneracji", fontsize = 12)
 plt.tight_layout()
-# plt.savefig("shap_summary_winner.png", dpi = 150)
+plt.savefig("shap_summary_winner.png", dpi = 150)
 # print("💾 Zapisano wykres: shap_summary_winner.png")
 
 # Wyświetlenie okien wykresów, jeśli uruchamiane w środowisku interaktywnym

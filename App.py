@@ -378,6 +378,7 @@ else:
 
         # Przycisk akcji i wyświetlanie wyniku
         if st.button("Wyznacz wskaźnik regeneracji", type = "primary", width = "stretch"):
+            start_time = time.time()
 
             # Walidacja wprowadzanych danych, aby uniknąć wpisów z tą sama data
             df_history = get_user_history(user_id)
@@ -445,6 +446,8 @@ else:
                         st.error(f"{status_emoji} {status_text}")
 
                 # Sekcja od analizy SHAP
+                train_time = time.time() - start_time
+                print(f"Predykcja regeneracji w czasie: {train_time:.3f} s")
                 st.divider()
                 shap_section(model, input_data)
 

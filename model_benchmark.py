@@ -12,6 +12,44 @@ from sklearn.preprocessing import StandardScaler
 from xgboost import XGBRegressor
 
 
+class ThresholdBaselineModel:
+    """Ulepszony model oparty na regułach progowych (fizjologiczny baseline)."""
+
+    def fit(self, X, y):
+        return self
+
+    def predict(self, X):
+        predictions = []
+        for _, row in X.iterrows():
+            score = 75.0  # Wyższy punkt startowy (typowa wyjściowa regeneracja)
+
+            # 1. Wpływ HRV (odchylenie od normy osobistej)
+            if 'hrv_deviation' in row and not pd.isna(row['hrv_deviation']):
+                score += row['hrv_deviation'] * 1.2
+
+            # 2. Wpływ RHR (wzrost tętna spoczynkowego to silny sygnał stresu/zmęczenia)
+            if 'rhr_deviation' in row and not pd.isna(row['rhr_deviation']):
+                score -= row['rhr_deviation'] * 3.0
+
+            # 3. Wpływ snu (optimum przyjęte na poziomie ok. 8 godzin)
+            if 'sleep_hours' in row and not pd.isna(row['sleep_hours']):
+                sleep_diff = row['sleep_hours'] - 8.0
+                score += sleep_diff * 3.5
+
+            # 4. Wpływ obciążenia (day_strain drastycznie obniża regenerację)
+            if 'day_strain' in row and not pd.isna(row['day_strain']):
+                score -= row['day_strain'] * 1.8
+
+            # 5. Premia za dzień odpoczynku
+            if 'rest_day' in row and row['rest_day'] == 1:
+                score += 4.0
+
+            # Ograniczenie wyniku do fizjologicznego zakresu Whoop [0, 100]
+            score = max(0.0, min(100.0, score))
+            predictions.append(score)
+
+        return np.array(predictions)
+
 def get_zone(score):
     # Funkcja konwertująca wynik numeryczny na strefę regeneracji Whoop.
     if score < 34:
@@ -122,9 +160,10 @@ models = {
     "Ridge (Liniowy)": (Ridge(alpha=0.01), True),
     "Lasso (liniowy)": (Lasso(alpha=0.01), True),
     "Logistic Regression": (LinearRegression(), True),
+    "Baseline Progowy (Reguły)": (ThresholdBaselineModel(), False),
     "MLP (Sieć Neuronowa)": (MLPRegressor(hidden_layer_sizes=(128, 64), max_iter=300, early_stopping=True, random_state=42), True),
     "XGBoost": (XGBRegressor(max_depth=4, n_estimators=400, learning_rate=0.03, random_state=42, n_jobs=-1), False),
-    "Random Forest": (RandomForestRegressor(n_estimators=150, max_depth=12, random_state=42, n_jobs=-1), False),
+   # "Random Forest": (RandomForestRegressor(n_estimators=150, max_depth=12, random_state=42, n_jobs=-1), False),
     "HistGradientBoostingRegressor": (HistGradientBoostingRegressor(loss="squared_error",
                                                                     learning_rate=0.03,
                                                                     max_iter=1000,
